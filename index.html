@@ -64,6 +64,14 @@
   .pt.me{width:12px;height:12px;background:var(--rose)}
   .pt.ot{width:20px;height:20px;border:3px solid var(--violet);background:transparent}
   .spec-poles{display:flex;justify-content:space-between;font-size:.8rem;color:var(--muted)}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{font-size:.85rem;padding:5px 10px;border-radius:99px;background:var(--rose-soft)}
+  details.card>summary{cursor:pointer;font-weight:600;list-style:none;display:flex;justify-content:space-between}
+  details.card>summary::after{content:"+";color:var(--muted);font-weight:400}
+  details.card[open]>summary::after{content:"−"}
+  details.card>summary::-webkit-details-marker{display:none}
+  .radar{display:block;width:100%;max-width:340px;margin:0 auto}
+  .radar text{font-size:12px;fill:var(--muted)}
 </style>
 </head>
 <body>
@@ -240,6 +248,71 @@ const INTIM = [
     o: ["Pas du tout", "Peu", "Moyennement", "Beaucoup", "Énormément"] }
 ];
 const SCALES = [...PROFIL.map(s => ({...s, sec: "profil"})), ...INTIM.map(s => ({...s, sec: "intim"}))];
+
+/* ---------- Traits rédigés pour le profil (même ordre que SCALES) ----------
+   3 entrées = [bas (0-1), milieu (2), haut (3-4)] ; 5 entrées = une par cran ; null = rien à dire */
+const TRAITS = [
+  ["Attaché·e aux belles choses et au confort matériel", "Apprécie autant les belles choses que les beaux moments", "Privilégie les moments vécus et les souvenirs aux objets"],
+  ["Plutôt timide, a besoin de temps pour s'ouvrir", "Réservé·e ou très à l'aise selon les situations", "À l'aise avec les autres, va facilement vers les gens"],
+  ["La routine rassure : rarement besoin de nouveauté", "Besoin de nouveauté tous les quelques mois", "Besoin de nouveauté environ une fois par mois pour ne pas se lasser",
+   "Besoin de nouveauté chaque semaine pour ne pas se lasser", "Besoin de nouveauté en permanence pour ne pas se lasser"],
+  ["Se ressource à la maison, en mode cocooning", "Alterne volontiers maison et sorties", "Aime sortir, bouger et voir du monde"],
+  ["N'a pas vraiment besoin de moments seul·e", "Apprécie un peu de temps pour soi de temps en temps", "A besoin de temps rien qu'à soi pour se ressourcer"],
+  ["Prudent·e avec l'argent", "Rapport équilibré à l'argent", "Aime se faire plaisir, dépense facilement"],
+  ["Préfère régler les désaccords tout de suite, en parlant", "Gère les désaccords au cas par cas", "A besoin de laisser retomber avant de parler d'un désaccord"],
+  ["Garde la tendresse pour l'intimité, loin des regards", "Tendresse en public : selon le contexte", "Aucune gêne avec les gestes tendres en public"],
+  // Intimité
+  ["La sexualité occupe une place secondaire dans le couple", "La sexualité compte, sans être au centre", "La sexualité est une part importante du couple"],
+  ["Fréquence idéale : rarement", "Fréquence idéale : une ou deux fois par mois", "Fréquence idéale : environ une fois par semaine",
+   "Fréquence idéale : plusieurs fois par semaine", "Fréquence idéale : presque tous les jours"],
+  ["Aime que l'autre prenne l'initiative", "Aime que l'initiative vienne des deux", "Aime prendre l'initiative"],
+  ["Préfère la douceur", "Un mélange de douceur et de passion", "Plutôt passion"],
+  ["Les habitudes lui conviennent bien", "Un peu de changement de temps en temps", "Aime essayer de nouvelles choses"],
+  ["Parler de ses envies n'est pas facile", null, "Parle facilement de ses envies"],
+  ["Plutôt du matin", null, "Plutôt du soir"],
+  ["Aime que ce soit prévu", null, "Aime la spontanéité"],
+  ["Les préliminaires comptent peu", null, "Les câlins et préliminaires comptent beaucoup"],
+  ["La tendresse après n'est pas indispensable", null, "La tendresse après est importante"],
+  ["Pas forcément besoin d'un lien émotionnel pour avoir envie", null, "A besoin de se sentir proche émotionnellement pour avoir envie"],
+  ["L'ambiance compte peu", null, "L'ambiance (lumière, musique, cadre) compte beaucoup"]
+];
+function trait(i, v){
+  const t = TRAITS[i];
+  return t.length === 5 ? t[v] : t[v <= 1 ? 0 : v === 2 ? 1 : 2];
+}
+function traits(sec, x){
+  return SCALES.map((s, i) => s.sec === sec ? trait(i, x[i]) : null).filter(Boolean);
+}
+/* Un nom de profil à partir de la timidité et du besoin de nouveauté */
+function archetype(x){
+  const S = Math.sign(x[1] - 2), N = Math.sign(x[2] - 2);
+  if (S === 0 && N === 0) return ["Esprit équilibré", "Ni casanier·ère ni tourbillon : s'adapte aux envies du moment."];
+  if (N > 0) return S > 0 ? ["Esprit aventure", "Sociable et toujours partant·e pour du neuf."]
+                : S < 0 ? ["Aventure en douceur", "Discret·ète, mais a besoin de nouveauté pour ne pas s'ennuyer."]
+                : ["Esprit curieux", "Aime la découverte, à son rythme."];
+  if (S > 0) return ["Âme sociable", "Aime les gens et les sorties, sans avoir besoin de tout changer."];
+  if (S === 0) return ["Esprit posé", "Apprécie la stabilité et les repères."];
+  return ["Âme cocon", "Se sent bien dans un quotidien calme et rassurant, à l'abri du bruit."];
+}
+const ul = list => `<ul style="margin:.5em 0 0">${list.map(t => `<li>${esc(t)}</li>`).join("")}</ul>`;
+
+/* ---------- Toile d'araignée des 5 langages ---------- */
+function radar(series){
+  const R = 92, ang = k => (-90 + k * 72) * Math.PI / 180;
+  const pt = (k, f) => [Math.cos(ang(k)) * R * f, Math.sin(ang(k)) * R * f];
+  const poly = f => KEYS.map((_, k) => pt(k, f(k)).map(n => n.toFixed(1)).join(",")).join(" ");
+  const grid = [0.25, 0.5, 0.75, 1].map(f => `<polygon points="${poly(() => f)}" fill="none" stroke="var(--line)" stroke-width="1"/>`).join("");
+  const axes = KEYS.map((_, k) => { const [x, y] = pt(k, 1); return `<line x1="0" y1="0" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="var(--line)"/>`; }).join("");
+  const labels = KEYS.map((key, k) => {
+    const [x, y] = pt(k, 1.2);
+    const anchor = Math.abs(x) < 5 ? "middle" : x > 0 ? "start" : "end";
+    return `<text x="${x.toFixed(1)}" y="${(y + 4).toFixed(1)}" text-anchor="${anchor}">${LANGS[key].court}</text>`;
+  }).join("");
+  const shapes = series.map(({s, c}) => `
+    <polygon points="${poly(k => Math.max(0.04, s[k] / MAXL))}" style="fill:${c};fill-opacity:.18;stroke:${c};stroke-width:2.5;stroke-linejoin:round"/>
+    ${KEYS.map((_, k) => { const [x, y] = pt(k, Math.max(0.04, s[k] / MAXL)); return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.5" style="fill:${c}"/>`; }).join("")}`).join("");
+  return `<svg class="radar" viewBox="-160 -128 320 248" role="img" aria-label="Toile des langages de l'amour">${grid}${axes}${shapes}${labels}</svg>`;
+}
 const TOTAL = NLOVE + SCALES.length; // 40
 const PARTS = [
   { from: 0, to: NLOVE, nom: "Ce qui te touche" },
@@ -426,6 +499,22 @@ function spec(i, me, other){
     <div class="muted" style="font-size:.85rem;margin-top:4px">${detail}</div>
   </div>`;
 }
+/* Résumé à deux : points communs, puis sujets à en parler (sans lister toutes les réponses) */
+function summary(sec, me, other){
+  const ids = SCALES.map((s, i) => i).filter(i => SCALES[i].sec === sec);
+  const same = ids.filter(i => gap(i, me.x[i], other.x[i]) <= 1);
+  const diff = ids.filter(i => gap(i, me.x[i], other.x[i]) >= 3);
+  const say = (p, i) => esc(trait(i, p.x[i]) || SCALES[i].o[p.x[i]]);
+  let h = "";
+  if (same.length) h += `<p style="margin:1em 0 .4em"><strong style="color:var(--C)">En phase</strong></p>
+    <div class="chips">${same.map(i => `<span class="chip">${esc(SCALES[i].t)}</span>`).join("")}</div>`;
+  if (diff.length) h += `<p style="margin:1.1em 0 .3em"><strong style="color:var(--P)">À en parler</strong></p>` +
+    diff.map(i => `<div style="margin:.6em 0;font-size:.95rem"><strong>${esc(SCALES[i].t)}</strong><br>
+      <span class="muted">${esc(me.n)} : ${say(me, i)}<br>${esc(other.n)} : ${say(other, i)}</span></div>`).join("");
+  else h += `<p class="muted" style="margin:1em 0 0">Aucun grand écart sur ces sujets.</p>`;
+  return h;
+}
+
 function specList(sec, me, other){
   return SCALES.map((s, i) => s.sec === sec ? spec(i, me, other) : "").join("");
 }
@@ -438,14 +527,22 @@ function screenResult(){
     <p class="muted" style="text-align:center;margin:0">${esc(me.n)}, ton langage principal est</p>
     <div class="top" style="text-align:center;color:var(--${k})">${LANGS[k].nom}</div>
     ${r[1].v === r[0].v ? `<p class="muted" style="text-align:center">à égalité avec <strong>${LANGS[r[1].k].nom.toLowerCase()}</strong></p>` : ""}
-    <div class="card">${bars(me.s)}</div>
+    <div class="card">${radar([{ s: me.s, c: "var(--ink)" }])}${bars(me.s)}</div>
     <div class="card">
       <p style="margin-top:0">${LANGS[k].desc}</p>
       <strong>Pour te faire plaisir :</strong>
       <ul>${LANGS[k].conseils.map(c => `<li>${c}</li>`).join("")}</ul>
     </div>
-    <div class="card"><strong>Ta personnalité</strong>${specList("profil", me, null)}</div>
-    <div class="card"><strong>Intimité</strong>${specList("intim", me, null)}</div>
+    <div class="card">
+      <span class="muted" style="font-size:.9rem">Ton profil</span>
+      <div class="top">${archetype(me.x)[0]}</div>
+      <p class="muted" style="margin:.2em 0 0">${archetype(me.x)[1]}</p>
+      ${ul(traits("profil", me.x))}
+    </div>
+    <div class="card"><strong>Intimité</strong>${ul(traits("intim", me.x))}</div>
+    <details class="card"><summary>Voir le détail de mes réponses</summary>
+      ${specList("profil", me, null)}${specList("intim", me, null)}
+    </details>
     <div class="card">
       <strong>Comparer avec ton ou ta partenaire</strong>
       <p class="muted" style="margin:.4em 0 0">Envoie-lui le test. Une fois qu'il ou elle l'aura fait, vous verrez chacun vos résultats côte à côte. Le lien contient tes réponses : ne l'envoie qu'à la personne concernée.</p>
@@ -497,7 +594,7 @@ function screenCompare(){
         ? "Vous parlez le même langage principal : vous savez naturellement comment vous faire plaisir."
         : "Vous n'avez pas le même langage principal : c'est très courant ! Le secret, c'est de donner à l'autre ce qui le touche, lui, et pas seulement ce qui nous touche nous."}</p>
     </div>
-    <div class="card">${legend}${rows}</div>
+    <div class="card">${legend}${radar([{ s: me.s, c: "var(--rose)" }, { s: other.s, c: "var(--violet)" }])}</div>
     <div class="card">
       <strong>Pour faire plaisir à ${esc(other.n)} :</strong>
       <ul>${LANGS[ko].conseils.map(c => `<li>${c}</li>`).join("")}</ul>
@@ -505,14 +602,28 @@ function screenCompare(){
       <ul style="margin-bottom:0">${LANGS[km].conseils.map(c => `<li>${c}</li>`).join("")}</ul>
     </div>
     <div class="card">
-      <strong>Personnalité</strong>${scoreBlock(sp)}${legend}
-      ${specList("profil", me, other)}
+      <div style="display:flex;gap:10px">
+        <div style="flex:1;text-align:center">
+          <div class="muted" style="font-size:.9rem">Profil de ${esc(me.n)}</div>
+          <div style="font-weight:700">${archetype(me.x)[0]}</div>
+        </div>
+        <div style="flex:1;text-align:center">
+          <div class="muted" style="font-size:.9rem">Profil de ${esc(other.n)}</div>
+          <div style="font-weight:700">${archetype(other.x)[0]}</div>
+        </div>
+      </div>
     </div>
-    <div class="card">
-      <strong>Intimité</strong>${scoreBlock(si)}${legend}
-      ${specList("intim", me, other)}
-    </div>
+    <div class="card"><strong>Personnalité</strong>${scoreBlock(sp)}${summary("profil", me, other)}</div>
+    <div class="card"><strong>Intimité</strong>${scoreBlock(si)}${summary("intim", me, other)}</div>
     <p class="muted" style="font-size:.9rem;text-align:center">Un écart n'est pas un problème : c'est surtout un bon point de départ pour en parler tous les deux.</p>
+    ${[other, me].map(p => `<details class="card"><summary>Profil complet de ${esc(p.n)}</summary>
+      <p style="margin:.8em 0 0"><strong>${archetype(p.x)[0]}</strong> — <span class="muted">${archetype(p.x)[1]}</span></p>
+      ${ul(traits("profil", p.x))}
+      <p style="margin:.8em 0 0"><strong>Intimité</strong></p>${ul(traits("intim", p.x))}
+    </details>`).join("")}
+    <details class="card"><summary>Comparer question par question</summary>
+      ${legend}${specList("profil", me, other)}${specList("intim", me, other)}
+    </details>
     <div class="card">
       <p class="muted" style="margin-top:0">Envoie ce résultat à ${esc(other.n)} pour qu'il ou elle voie aussi la comparaison :</p>
       <button class="btn" id="share">Envoyer la comparaison à ${esc(other.n)}</button>
