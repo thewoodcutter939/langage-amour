@@ -643,21 +643,36 @@ function screenQuestion(){
       <div class="q-title">${esc(it.q)}</div>
       ${it.o.map((o, v) => `<button class="choice" data-v="${v}" style="padding:15px 18px;margin:9px 0">${esc(o)}</button>`).join("")}`;
   }
+  // Un seul choix compte par écran : un double appui ne doit pas sauter la question suivante
+  let done = false;
   $app.querySelectorAll(".choice").forEach(btn => btn.onclick = () => {
+    if (done) return;
+    done = true;
     btn.classList.add("picked");
     if (i < NLOVE) state.love[i] = btn.dataset.v;
     else state.x[i - NLOVE] = Number(btn.dataset.v);
     setTimeout(() => {
-      if (i + 1 < TOTAL) { state.q++; screenQuestion(); }
+      if (state.q !== i) return; // l'écran a déjà changé (bouton Retour)
+      if (i + 1 < TOTAL) { state.q = i + 1; screenQuestion(); }
       else finishQuiz();
     }, 180);
   });
   const back = document.getElementById("back");
-  if (back) back.onclick = () => { state.q--; screenQuestion(); };
+  if (back) back.onclick = () => { if (done) return; done = true; state.q = i - 1; screenQuestion(); };
   window.scrollTo(0, 0);
 }
 
 function finishQuiz(){
+  // Filet de sécurité : s'il manque une réponse, on y retourne au lieu de bloquer
+  let missing = -1;
+  for (let i = 0; i < TOTAL && missing < 0; i++) {
+    if ((i < NLOVE ? state.love[i] : state.x[i - NLOVE]) === undefined) missing = i;
+  }
+  if (missing >= 0) {
+    state.q = missing; screenQuestion();
+    toast("Il manque une réponse à cette question.");
+    return;
+  }
   const s = KEYS.map(k => state.love.filter(v => v === k).length);
   const res = { n: state.name, s, x: state.x.slice() };
   if (state.local) {
