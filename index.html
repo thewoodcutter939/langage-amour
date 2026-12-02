@@ -56,6 +56,14 @@
     transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center}
   .toast.show{opacity:1}
   .footer{font-size:.8rem;color:var(--muted);text-align:center;margin-top:28px;line-height:1.5}
+  .spec{padding:14px 0 12px;border-top:1px solid var(--line)}
+  .card>strong+.spec,.legend+.spec{border-top:none}
+  .spec-head{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:.95rem}
+  .track{position:relative;height:4px;background:var(--line);border-radius:99px;margin:16px 10px 8px}
+  .pt{position:absolute;top:50%;transform:translate(-50%,-50%);border-radius:50%}
+  .pt.me{width:12px;height:12px;background:var(--rose)}
+  .pt.ot{width:20px;height:20px;border:3px solid var(--violet);background:transparent}
+  .spec-poles{display:flex;justify-content:space-between;font-size:.8rem;color:var(--muted)}
 </style>
 </head>
 <body>
@@ -149,12 +157,12 @@ const PHRASES = {
       "Qu'on me touche le bras en me parlant."]
 };
 
-/* ---------- Construction des 30 questions (ordre fixe, identique pour tous) ---------- */
+/* ---------- Partie 1 : 20 choix forcés (ordre fixe, identique pour tous) ---------- */
 const PAIRS = [["P","M"],["C","S"],["T","P"],["M","C"],["S","T"],["P","C"],["M","S"],["C","T"],["S","P"],["T","M"]];
-const QUESTIONS = (() => {
+const LOVE_Q = (() => {
   const idx = {P:0,M:0,C:0,S:0,T:0};
   const out = [];
-  for (let r = 0; r < 3; r++) {
+  for (let r = 0; r < 2; r++) {
     for (let i = 0; i < PAIRS.length; i++) {
       let [a, b] = PAIRS[(i * 3 + r * 7) % PAIRS.length];
       if ((i + r) % 2) [a, b] = [b, a];
@@ -163,12 +171,86 @@ const QUESTIONS = (() => {
   }
   return out;
 })();
-const TOTAL = QUESTIONS.length; // 30
+const NLOVE = LOVE_Q.length;      // 20
+const MAXL = NLOVE * 2 / 5;       // 8 points max par langage
+
+/* ---------- Parties 2 et 3 : échelles à 5 crans ---------- */
+const PROFIL = [
+  { t: "Matériel ou souvenirs", l: "Matériel", r: "Souvenirs",
+    q: "Ce qui compte le plus pour toi, c'est…",
+    o: ["Les belles choses qu'on possède", "Plutôt les choses", "Les deux autant", "Plutôt les moments vécus", "Les souvenirs avant tout"] },
+  { t: "Timidité", l: "Timide", r: "Extraverti·e",
+    q: "Avec des gens que tu connais peu, tu es plutôt…",
+    o: ["Très timide", "Plutôt réservé·e", "Ça dépend", "Plutôt à l'aise", "Très extraverti·e"] },
+  { t: "Besoin de nouveauté", l: "Routine", r: "Nouveauté",
+    q: "Pour ne pas te lasser, à quelle fréquence as-tu besoin de nouveauté (sorties, activités, voyages) ?",
+    o: ["Rarement, la routine me va bien", "Tous les quelques mois", "Environ une fois par mois", "Chaque semaine", "Tout le temps"] },
+  { t: "Week-end idéal", l: "Maison", r: "Dehors",
+    q: "Ton week-end idéal, c'est…",
+    o: ["Cocooning à la maison", "Plutôt à la maison", "Un peu des deux", "Plutôt dehors", "Sortir, bouger, voir du monde"] },
+  { t: "Temps pour soi", l: "Pas besoin", r: "Indispensable",
+    q: "Du temps rien que pour toi, seul·e, c'est…",
+    o: ["Pas besoin", "Un peu", "De temps en temps", "Souvent nécessaire", "Indispensable"] },
+  { t: "Argent", l: "Économe", r: "Dépensier·e",
+    q: "Avec l'argent, tu es plutôt…",
+    o: ["Très économe", "Plutôt économe", "Équilibré·e", "Plutôt dépensier·e", "Je me fais plaisir sans compter"] },
+  { t: "Désaccords", l: "En parler vite", r: "Laisser couler",
+    q: "Quand il y a un désaccord, tu préfères…",
+    o: ["En parler tout de suite", "En parler assez vite", "Ça dépend", "Laisser retomber d'abord", "Éviter le sujet"] },
+  { t: "Tendresse en public", l: "Gêné·e", r: "À l'aise",
+    q: "Les gestes tendres en public, tu es…",
+    o: ["Pas du tout à l'aise", "Plutôt gêné·e", "Ça dépend", "Plutôt à l'aise", "Totalement à l'aise"] }
+];
+const INTIM = [
+  { t: "Place de la sexualité", l: "Secondaire", r: "Essentielle",
+    q: "Quelle place la sexualité a-t-elle pour toi dans un couple ?",
+    o: ["Très secondaire", "Plutôt secondaire", "Importante, sans plus", "Très importante", "Essentielle"] },
+  { t: "Fréquence idéale", l: "Rarement", r: "Tous les jours",
+    q: "Quelle fréquence te semblerait idéale ?",
+    o: ["Rarement", "Une ou deux fois par mois", "Environ une fois par semaine", "Plusieurs fois par semaine", "Presque tous les jours"] },
+  { t: "Initiative", l: "L'autre", r: "Moi", comp: true,
+    q: "Qui préfères-tu voir prendre l'initiative ?",
+    o: ["Surtout l'autre", "Plutôt l'autre", "Autant l'un que l'autre", "Plutôt moi", "Surtout moi"] },
+  { t: "Douceur ou passion", l: "Douceur", r: "Passion",
+    q: "Plutôt douceur ou passion ?",
+    o: ["Tout en douceur", "Plutôt douceur", "Un peu des deux", "Plutôt passion", "Passion avant tout"] },
+  { t: "Nouveauté dans l'intimité", l: "Habitudes", r: "Exploration",
+    q: "Dans l'intimité, la nouveauté pour toi…",
+    o: ["Mes habitudes me vont très bien", "Un peu de changement de temps en temps", "Ça dépend", "J'aime bien essayer des choses", "J'adore explorer"] },
+  { t: "En parler", l: "Difficile", r: "Facile",
+    q: "Parler de tes envies avec l'autre, c'est…",
+    o: ["Très difficile", "Plutôt difficile", "Ça dépend des jours", "Plutôt facile", "Très facile"] },
+  { t: "Moment préféré", l: "Matin", r: "Soir",
+    q: "Ton moment préféré ?",
+    o: ["Le matin", "Plutôt le matin", "Peu importe", "Plutôt le soir", "Le soir ou la nuit"] },
+  { t: "Prévu ou spontané", l: "Prévu", r: "Spontané",
+    q: "Tu préfères que ce soit…",
+    o: ["Prévu à l'avance", "Plutôt prévu", "Les deux me vont", "Plutôt spontané", "Totalement spontané"] },
+  { t: "Préliminaires", l: "Peu", r: "Énormément",
+    q: "Les câlins et les préliminaires comptent…",
+    o: ["Peu", "Un peu", "Moyennement", "Beaucoup", "Énormément"] },
+  { t: "Tendresse après", l: "Pas nécessaire", r: "Indispensable",
+    q: "La tendresse après, c'est…",
+    o: ["Pas nécessaire", "Pas indispensable", "Agréable", "Important", "Indispensable"] },
+  { t: "Lien émotionnel", l: "Pas besoin", r: "Indispensable",
+    q: "Pour avoir envie, as-tu besoin de te sentir proche émotionnellement ?",
+    o: ["Pas du tout", "Pas forcément", "Un peu", "Oui, souvent", "Oui, toujours"] },
+  { t: "Ambiance", l: "Peu importe", r: "Essentielle",
+    q: "L'ambiance (lumière, musique, cadre) compte…",
+    o: ["Pas du tout", "Peu", "Moyennement", "Beaucoup", "Énormément"] }
+];
+const SCALES = [...PROFIL.map(s => ({...s, sec: "profil"})), ...INTIM.map(s => ({...s, sec: "intim"}))];
+const TOTAL = NLOVE + SCALES.length; // 40
+const PARTS = [
+  { from: 0, to: NLOVE, nom: "Ce qui te touche" },
+  { from: NLOVE, to: NLOVE + PROFIL.length, nom: "Ta personnalité" },
+  { from: NLOVE + PROFIL.length, to: TOTAL, nom: "Intimité" }
+];
 
 /* ---------- Outils ---------- */
 const $app = document.getElementById("app");
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const pct = v => Math.round(v / TOTAL * 100);
+const pct = v => Math.round(v / NLOVE * 100);
 const topKey = s => KEYS.reduce((best, k, i) => s[i] > s[KEYS.indexOf(best)] ? k : best, "P");
 const ranked = s => KEYS.map((k, i) => ({k, v:s[i]})).sort((a, b) => b.v - a.v);
 
@@ -184,38 +266,20 @@ function decode(str){
   }catch(e){ return null; }
 }
 function validResult(r){
-  return r && typeof r.n === "string" && Array.isArray(r.s) && r.s.length === 5 &&
-         r.s.every(x => Number.isInteger(x) && x >= 0 && x <= 12) && r.s.reduce((a,b)=>a+b,0) === TOTAL &&
-         (r.x === undefined || validIntim(r.x));
+  return !!r && typeof r.n === "string" && r.n.length <= 30 &&
+    Array.isArray(r.s) && r.s.length === 5 && r.s.every(v => Number.isInteger(v) && v >= 0 && v <= MAXL) &&
+    r.s.reduce((a, b) => a + b, 0) === NLOVE &&
+    Array.isArray(r.x) && r.x.length === SCALES.length && r.x.every(v => Number.isInteger(v) && v >= 0 && v <= 4);
 }
-function validIntim(x){
-  return Array.isArray(x) && x.length === INTIM.length && x.every(v => Number.isInteger(v) && v >= 0 && v <= 4);
-}
-/* Ce qui part dans un lien : prénom, scores, et réponses intimité si faites */
-const pack = r => r.x ? { n: r.n, s: r.s, x: r.x } : { n: r.n, s: r.s };
-
-/* ---------- Module intimité (facultatif) ---------- */
-const INTIM = [
-  { q: "Quelle place la sexualité a-t-elle pour toi dans un couple ?", o: ["Très secondaire", "Plutôt secondaire", "Importante, sans plus", "Très importante", "Essentielle"] },
-  { q: "Quelle fréquence te semblerait idéale ?", o: ["Rarement", "Une ou deux fois par mois", "Environ une fois par semaine", "Plusieurs fois par semaine", "Presque tous les jours"] },
-  { q: "Qui préfères-tu voir prendre l'initiative ?", o: ["Surtout l'autre", "Plutôt l'autre", "Autant l'un que l'autre", "Plutôt moi", "Surtout moi"], comp: true },
-  { q: "Plutôt douceur ou passion ?", o: ["Tout en douceur", "Plutôt douceur", "Un peu des deux", "Plutôt passion", "Passion avant tout"] },
-  { q: "La nouveauté, pour toi…", o: ["Mes habitudes me vont très bien", "Un peu de changement de temps en temps", "Ça dépend", "J'aime bien essayer des choses", "J'adore explorer"] },
-  { q: "Parler de tes envies avec l'autre, c'est…", o: ["Très difficile", "Plutôt difficile", "Ça dépend des jours", "Plutôt facile", "Très facile"] },
-  { q: "Ton moment préféré ?", o: ["Le matin", "Plutôt le matin", "Peu importe", "Plutôt le soir", "Le soir ou la nuit"] },
-  { q: "Tu préfères que ce soit…", o: ["Prévu à l'avance", "Plutôt prévu", "Les deux me vont", "Plutôt spontané", "Totalement spontané"] },
-  { q: "Les câlins et les préliminaires comptent…", o: ["Peu", "Un peu", "Moyennement", "Beaucoup", "Énormément"] },
-  { q: "La tendresse après, c'est…", o: ["Pas nécessaire", "Pas indispensable", "Agréable", "Important", "Indispensable"] },
-  { q: "Pour avoir envie, as-tu besoin de te sentir proche émotionnellement ?", o: ["Pas du tout", "Pas forcément", "Un peu", "Oui, souvent", "Oui, toujours"] },
-  { q: "L'ambiance (lumière, musique, cadre) compte…", o: ["Pas du tout", "Peu", "Moyennement", "Beaucoup", "Énormément"] }
-];
-/* écart 0 (en phase) à 4 (opposés). Pour l'initiative, l'idéal est complémentaire. */
-function gap(i, a, b){ return INTIM[i].comp ? Math.min(4, Math.abs(a + b - 4)) : Math.abs(a - b); }
-function intimScore(x, y){
-  const total = INTIM.reduce((acc, _, i) => acc + (1 - gap(i, x[i], y[i]) / 4), 0);
-  return Math.round(total / INTIM.length * 100);
-}
+const pack = r => ({ n: r.n, s: r.s, x: r.x });
 function baseUrl(){ return location.href.split("#")[0]; }
+
+/* écart 0 (en phase) à 4 (opposés). Pour l'initiative, l'idéal est complémentaire. */
+function gap(i, a, b){ return SCALES[i].comp ? Math.min(4, Math.abs(a + b - 4)) : Math.abs(a - b); }
+function secScore(sec, x, y){
+  const ids = SCALES.map((s, i) => i).filter(i => SCALES[i].sec === sec);
+  return Math.round(ids.reduce((acc, i) => acc + (1 - gap(i, x[i], y[i]) / 4), 0) / ids.length * 100);
+}
 
 const store = {
   get me(){ try{ const r = JSON.parse(localStorage.getItem("lla_me")); return validResult(r) ? r : null; }catch(e){ return null; } },
@@ -240,15 +304,17 @@ async function share(url, text){
 }
 
 /* ---------- État ---------- */
-let state = { name: "", answers: [], q: 0, invite: null };
+let state = { name: "", love: [], x: [], q: 0, invite: null };
 
 /* ---------- Écrans ---------- */
+const INTRO = `${TOTAL} questions (environ 6 minutes) en trois parties : ce qui te touche, ta personnalité, et ta vie intime.`;
+
 function screenHome(){
   const me = store.me;
   $app.innerHTML = `
     <h1>Quel est ton langage de l'amour ?</h1>
-    <p class="muted">Un petit test gratuit de 30 questions (environ 4 minutes) pour découvrir comment tu aimes recevoir de l'amour : paroles, moments, cadeaux, services ou contact physique.</p>
-    <p class="muted">Ensuite, envoie le test à ton ou ta partenaire : vous verrez chacun le résultat de l'autre.</p>
+    <p class="muted">Un test gratuit de ${INTRO}</p>
+    <p class="muted">Ensuite, envoie-le à ton ou ta partenaire : vous verrez chacun le résultat de l'autre et ce sur quoi vous êtes en phase.</p>
     <div class="card">
       <label for="name">Ton prénom</label>
       <input id="name" type="text" maxlength="30" autocomplete="given-name" placeholder="ex. Camille" value="${esc(me ? me.n : "")}">
@@ -264,7 +330,7 @@ function screenInvite(inv){
   const me = store.me;
   $app.innerHTML = `
     <h1>${esc(inv.n)} t'invite à faire le test des langages de l'amour</h1>
-    <p class="muted">${esc(inv.n)} a déjà fait le test. Fais-le à ton tour (30 questions, environ 4 minutes) et vous pourrez comparer vos résultats.</p>
+    <p class="muted">${esc(inv.n)} a déjà fait le test. Fais-le à ton tour : ${INTRO} Vous pourrez ensuite comparer vos résultats.</p>
     <div class="card">
       <label for="name">Ton prénom</label>
       <input id="name" type="text" maxlength="30" autocomplete="given-name" placeholder="ex. Alex" value="${esc(me ? me.n : "")}">
@@ -279,26 +345,40 @@ function screenInvite(inv){
 function startQuiz(){
   const name = document.getElementById("name").value.trim();
   if (!name) { toast("Écris d'abord ton prénom."); document.getElementById("name").focus(); return; }
-  state.name = name; state.answers = []; state.q = 0;
+  state.name = name; state.love = []; state.x = []; state.q = 0;
   screenQuestion();
 }
 
 function screenQuestion(){
-  const i = state.q, [a, b] = QUESTIONS[i];
-  $app.innerHTML = `
-    <div class="muted" style="display:flex;justify-content:space-between;font-size:.9rem">
-      <span>Question ${i + 1} / ${TOTAL}</span>
+  const i = state.q;
+  const p = PARTS.findIndex(pt => i >= pt.from && i < pt.to);
+  const head = `
+    <div class="muted" style="display:flex;justify-content:space-between;align-items:center;font-size:.9rem">
+      <span>Partie ${p + 1}/3 · ${PARTS[p].nom}</span>
       ${i > 0 ? `<button class="btn ghost" id="back" style="width:auto;padding:0;margin:0">← Retour</button>` : ""}
     </div>
     <div class="progress"><div style="width:${i / TOTAL * 100}%"></div></div>
-    <div class="q-title">Qu'est-ce qui te touche le plus ?</div>
-    <button class="choice" data-k="${a.k}">${esc(a.t)}</button>
-    <div class="or">ou</div>
-    <button class="choice" data-k="${b.k}">${esc(b.t)}</button>
-    <p class="muted" style="text-align:center;font-size:.85rem;margin-top:18px">Les deux te plaisent ? Choisis celui qui compte un peu plus pour toi.</p>`;
+    <div class="muted" style="font-size:.8rem;text-align:right">${i + 1} / ${TOTAL}</div>`;
+  if (i < NLOVE) {
+    const [a, b] = LOVE_Q[i];
+    $app.innerHTML = `${head}
+      <div class="q-title">Qu'est-ce qui te touche le plus ?</div>
+      <button class="choice" data-v="${a.k}">${esc(a.t)}</button>
+      <div class="or">ou</div>
+      <button class="choice" data-v="${b.k}">${esc(b.t)}</button>
+      <p class="muted" style="text-align:center;font-size:.85rem;margin-top:18px">Les deux te plaisent ? Choisis celui qui compte un peu plus pour toi.</p>`;
+  } else {
+    const it = SCALES[i - NLOVE];
+    const firstIntim = i === PARTS[2].from;
+    $app.innerHTML = `${head}
+      ${firstIntim ? `<p class="muted" style="font-size:.9rem;text-align:center">Dernière partie : quelques questions sur la vie intime. Réponds franchement, il n'y a pas de bonne réponse.</p>` : ""}
+      <div class="q-title">${esc(it.q)}</div>
+      ${it.o.map((o, v) => `<button class="choice" data-v="${v}" style="padding:15px 18px;margin:9px 0">${esc(o)}</button>`).join("")}`;
+  }
   $app.querySelectorAll(".choice").forEach(btn => btn.onclick = () => {
     btn.classList.add("picked");
-    state.answers[i] = btn.dataset.k;
+    if (i < NLOVE) state.love[i] = btn.dataset.v;
+    else state.x[i - NLOVE] = Number(btn.dataset.v);
     setTimeout(() => {
       if (i + 1 < TOTAL) { state.q++; screenQuestion(); }
       else finishQuiz();
@@ -310,9 +390,8 @@ function screenQuestion(){
 }
 
 function finishQuiz(){
-  const s = KEYS.map(k => state.answers.filter(x => x === k).length);
-  const old = store.me;
-  store.me = (old && old.x && old.n === state.name) ? { n: state.name, s, x: old.x } : { n: state.name, s };
+  const s = KEYS.map(k => state.love.filter(v => v === k).length);
+  store.me = { n: state.name, s, x: state.x.slice() };
   if (state.invite) { store.partner = state.invite; screenCompare(); }
   else screenResult();
 }
@@ -325,6 +404,32 @@ function bars(s){
     </div>`).join("");
 }
 
+/* Une ligne « curseur » : un point pour moi, un anneau pour l'autre */
+function spec(i, me, other){
+  const it = SCALES[i], a = me.x[i];
+  let badge = "", detail;
+  if (other) {
+    const b = other.x[i], g = gap(i, a, b);
+    const [lab, col] = g <= 1 ? ["En phase", "var(--C)"] : g === 2 ? ["Proche", "var(--M)"] : ["À en parler", "var(--P)"];
+    badge = `<span class="badge" style="background:${col}">${lab}</span>`;
+    detail = `${esc(me.n)} : ${esc(it.o[a])}<br>${esc(other.n)} : ${esc(it.o[b])}`;
+  } else {
+    detail = esc(it.o[a]);
+  }
+  return `<div class="spec">
+    <div class="spec-head"><strong>${esc(it.t)}</strong>${badge}</div>
+    <div class="track">
+      ${other ? `<span class="pt ot" style="left:${other.x[i] * 25}%"></span>` : ""}
+      <span class="pt me" style="left:${a * 25}%"></span>
+    </div>
+    <div class="spec-poles"><span>${esc(it.l)}</span><span>${esc(it.r)}</span></div>
+    <div class="muted" style="font-size:.85rem;margin-top:4px">${detail}</div>
+  </div>`;
+}
+function specList(sec, me, other){
+  return SCALES.map((s, i) => s.sec === sec ? spec(i, me, other) : "").join("");
+}
+
 function screenResult(){
   const me = store.me, partner = store.partner;
   if (!me) return screenHome();
@@ -335,14 +440,15 @@ function screenResult(){
     ${r[1].v === r[0].v ? `<p class="muted" style="text-align:center">à égalité avec <strong>${LANGS[r[1].k].nom.toLowerCase()}</strong></p>` : ""}
     <div class="card">${bars(me.s)}</div>
     <div class="card">
-      <p>${LANGS[k].desc}</p>
+      <p style="margin-top:0">${LANGS[k].desc}</p>
       <strong>Pour te faire plaisir :</strong>
       <ul>${LANGS[k].conseils.map(c => `<li>${c}</li>`).join("")}</ul>
     </div>
-    ${intimCard(me, null)}
+    <div class="card"><strong>Ta personnalité</strong>${specList("profil", me, null)}</div>
+    <div class="card"><strong>Intimité</strong>${specList("intim", me, null)}</div>
     <div class="card">
       <strong>Comparer avec ton ou ta partenaire</strong>
-      <p class="muted" style="margin:.4em 0 0">Envoie-lui le test. Une fois qu'il ou elle l'aura fait, vous verrez chacun vos deux résultats côte à côte.</p>
+      <p class="muted" style="margin:.4em 0 0">Envoie-lui le test. Une fois qu'il ou elle l'aura fait, vous verrez chacun vos résultats côte à côte. Le lien contient tes réponses : ne l'envoie qu'à la personne concernée.</p>
       <button class="btn" id="share">Envoyer le test</button>
       ${partner ? `<button class="btn alt" id="cmp">Voir notre comparaison avec ${esc(partner.n)}</button>` : ""}
       <button class="btn ghost" id="redo">Refaire le test</button>
@@ -353,80 +459,6 @@ function screenResult(){
           `${me.n} a fait le test des langages de l'amour. Fais-le aussi pour qu'on compare nos résultats :`);
   if (partner) document.getElementById("cmp").onclick = () => screenCompare();
   document.getElementById("redo").onclick = () => { location.hash = ""; screenHome(); };
-  bindIntim();
-  window.scrollTo(0, 0);
-}
-
-/* Carte « intimité » : proposer le module, ou afficher la comparaison si les deux l'ont fait */
-function intimCard(me, other){
-  const intro = `<p class="muted" style="margin:.4em 0 0">12 questions facultatives sur la vie intime, pour voir sur quoi vous êtes en phase. Tes réponses sont incluses dans le lien que tu envoies : ne l'envoie qu'à ton ou ta partenaire. L'appli ne les montre à l'autre que s'il ou elle fait aussi le module.</p>`;
-  if (!me.x) {
-    const hint = other && other.x ? `<p style="margin:.6em 0 0"><strong>${esc(other.n)} l'a fait.</strong> Fais-le à ton tour pour voir votre compatibilité.</p>` : "";
-    return `<div class="card"><strong>Module intimité (facultatif)</strong>${intro}${hint}
-      <button class="btn${other && other.x ? "" : " alt"}" id="intim">Faire le module intimité</button></div>`;
-  }
-  if (!other) {
-    return `<div class="card"><strong>Module intimité</strong>
-      <p class="muted" style="margin:.4em 0 0">Fait. Il sera comparé quand ton ou ta partenaire l'aura fait aussi.</p>
-      <button class="btn ghost" id="intim">Refaire le module</button></div>`;
-  }
-  if (!other.x) {
-    return `<div class="card"><strong>Module intimité</strong>
-      <p class="muted" style="margin:.4em 0 0">${esc(other.n)} ne l'a pas encore fait. Envoie-lui la comparaison ci-dessous : il ou elle pourra le faire, puis te renvoyer le résultat.</p></div>`;
-  }
-  const score = intimScore(me.x, other.x);
-  const rows = INTIM.map((it, i) => {
-    const g = gap(i, me.x[i], other.x[i]);
-    const [lab, col] = g <= 1 ? ["En phase", "var(--C)"] : g === 2 ? ["Proche", "var(--M)"] : ["À en parler", "var(--P)"];
-    return `<div style="padding:12px 0;border-top:1px solid var(--line)">
-      <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start">
-        <strong style="font-size:.95rem">${esc(it.q)}</strong>
-        <span class="badge" style="background:${col};white-space:nowrap">${lab}</span>
-      </div>
-      <div class="muted" style="font-size:.9rem;margin-top:4px">
-        <span class="dot" style="background:var(--rose)"></span>${esc(me.n)} : ${esc(it.o[me.x[i]])}<br>
-        <span class="dot" style="background:var(--violet)"></span>${esc(other.n)} : ${esc(it.o[other.x[i]])}
-      </div></div>`;
-  }).join("");
-  return `<div class="card">
-    <strong>Intimité</strong>
-    <div class="top">${score} % en phase</div>
-    <div class="bar"><div style="width:${score}%;background:var(--ink)"></div></div>
-    <p class="muted" style="font-size:.9rem">Un écart n'est pas un problème : c'est surtout un bon point de départ pour en parler tous les deux.</p>
-    ${rows}
-    <button class="btn ghost" id="intim">Refaire mon module</button>
-  </div>`;
-}
-function bindIntim(){
-  const b = document.getElementById("intim");
-  if (b) b.onclick = () => { state.ix = []; state.iq = 0; screenIntim(); };
-}
-
-function screenIntim(){
-  const i = state.iq, it = INTIM[i];
-  $app.innerHTML = `
-    <div class="muted" style="display:flex;justify-content:space-between;font-size:.9rem">
-      <span>Intimité · ${i + 1} / ${INTIM.length}</span>
-      <button class="btn ghost" id="back" style="width:auto;padding:0;margin:0">${i > 0 ? "← Retour" : "Annuler"}</button>
-    </div>
-    <div class="progress"><div style="width:${i / INTIM.length * 100}%"></div></div>
-    <div class="q-title">${esc(it.q)}</div>
-    ${it.o.map((o, v) => `<button class="choice" data-v="${v}" style="padding:15px 18px;margin:9px 0">${esc(o)}</button>`).join("")}`;
-  $app.querySelectorAll(".choice").forEach(btn => btn.onclick = () => {
-    btn.classList.add("picked");
-    state.ix[i] = Number(btn.dataset.v);
-    setTimeout(() => {
-      if (i + 1 < INTIM.length) { state.iq++; screenIntim(); }
-      else {
-        store.me = { ...store.me, x: state.ix.slice() };
-        store.partner ? screenCompare() : screenResult();
-      }
-    }, 180);
-  });
-  document.getElementById("back").onclick = () => {
-    if (i > 0) { state.iq--; screenIntim(); }
-    else store.partner ? screenCompare() : screenResult();
-  };
   window.scrollTo(0, 0);
 }
 
@@ -441,7 +473,13 @@ function screenCompare(){
       <div class="bar small"><div style="width:${pct(me.s[i])}%;background:var(--rose)"></div></div>
       <div class="bar small"><div style="width:${pct(other.s[i])}%;background:var(--violet)"></div></div>
     </div>`).join("");
-  const same = km === ko;
+  const legend = `<div class="legend">
+      <span><span class="dot" style="background:var(--rose)"></span>${esc(me.n)}</span>
+      <span><span class="dot" style="border:2.5px solid var(--violet);width:12px;height:12px"></span>${esc(other.n)}</span>
+    </div>`;
+  const sp = secScore("profil", me.x, other.x), si = secScore("intim", me.x, other.x);
+  const scoreBlock = (v) => `<div class="top">${v} % en phase</div>
+      <div class="bar" style="height:8px"><div style="width:${v}%;background:var(--ink)"></div></div>`;
   $app.innerHTML = `
     <h1 style="text-align:center">${esc(me.n)} &amp; ${esc(other.n)}</h1>
     <div class="card">
@@ -455,26 +493,26 @@ function screenCompare(){
           <div style="font-weight:700;color:var(--${ko})">${LANGS[ko].nom}</div>
         </div>
       </div>
-      <p style="text-align:center;margin-bottom:0">${same
+      <p style="text-align:center;margin-bottom:0">${km === ko
         ? "Vous parlez le même langage principal : vous savez naturellement comment vous faire plaisir."
         : "Vous n'avez pas le même langage principal : c'est très courant ! Le secret, c'est de donner à l'autre ce qui le touche, lui, et pas seulement ce qui nous touche nous."}</p>
     </div>
-    <div class="card">
-      <div class="legend">
-        <span><span class="dot" style="background:var(--rose)"></span>${esc(me.n)}</span>
-        <span><span class="dot" style="background:var(--violet)"></span>${esc(other.n)}</span>
-      </div>
-      ${rows}
-    </div>
+    <div class="card">${legend}${rows}</div>
     <div class="card">
       <strong>Pour faire plaisir à ${esc(other.n)} :</strong>
       <ul>${LANGS[ko].conseils.map(c => `<li>${c}</li>`).join("")}</ul>
+      <strong>Pour faire plaisir à ${esc(me.n)} :</strong>
+      <ul style="margin-bottom:0">${LANGS[km].conseils.map(c => `<li>${c}</li>`).join("")}</ul>
     </div>
     <div class="card">
-      <strong>Pour faire plaisir à ${esc(me.n)} :</strong>
-      <ul>${LANGS[km].conseils.map(c => `<li>${c}</li>`).join("")}</ul>
+      <strong>Personnalité</strong>${scoreBlock(sp)}${legend}
+      ${specList("profil", me, other)}
     </div>
-    ${intimCard(me, other)}
+    <div class="card">
+      <strong>Intimité</strong>${scoreBlock(si)}${legend}
+      ${specList("intim", me, other)}
+    </div>
+    <p class="muted" style="font-size:.9rem;text-align:center">Un écart n'est pas un problème : c'est surtout un bon point de départ pour en parler tous les deux.</p>
     <div class="card">
       <p class="muted" style="margin-top:0">Envoie ce résultat à ${esc(other.n)} pour qu'il ou elle voie aussi la comparaison :</p>
       <button class="btn" id="share">Envoyer la comparaison à ${esc(other.n)}</button>
@@ -485,12 +523,11 @@ function screenCompare(){
     share(baseUrl() + "#c=" + encode({ f: pack(me), t: pack(other) }),
           `J'ai fait le test des langages de l'amour. Voici notre comparaison :`);
   document.getElementById("mine").onclick = () => screenResult();
-  bindIntim();
   window.scrollTo(0, 0);
 }
 
 function footer(){
-  return `<div class="footer">Gratuit, sans compte. Tes réponses restent sur ton téléphone ;<br>seul le lien que tu envoies contient ton prénom et tes scores.</div>`;
+  return `<div class="footer">Gratuit, sans compte. Tes réponses restent sur ton téléphone ;<br>seul le lien que tu envoies les contient, avec ton prénom.</div>`;
 }
 
 /* ---------- Démarrage : lecture du lien reçu ---------- */
@@ -505,13 +542,11 @@ function boot(){
   }
   if (type === "c" && obj && validResult(obj.f) && validResult(obj.t)) {
     // Lien de comparaison : "t" = moi (le destinataire), "f" = l'expéditeur
-    // On garde mes réponses intimité locales si le lien ne les a pas encore
-    const local = store.me;
-    store.me = (!obj.t.x && local && local.x && local.n === obj.t.n) ? { ...obj.t, x: local.x } : obj.t;
-    store.partner = obj.f;
+    store.me = obj.t; store.partner = obj.f;
     history.replaceState(null, "", baseUrl());
     return screenCompare();
   }
+  if (h) toast("Ce lien est incomplet ou vient d'une ancienne version du test.");
   screenHome();
 }
 boot();
