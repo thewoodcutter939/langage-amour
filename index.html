@@ -486,9 +486,111 @@ function screenHome(){
       <button class="btn" id="go">Commencer le test</button>
       ${me ? `<button class="btn alt" id="mine">Revoir mon résultat</button>` : ""}
     </div>
+    <div class="card">
+      <strong>Faire le test à deux</strong>
+      <p class="muted" style="margin:.4em 0 0">En même temps, chacun sur son téléphone, ou l'un après l'autre sur le même téléphone.</p>
+      <button class="btn alt" id="duo">À distance, en même temps</button>
+      <button class="btn alt" id="local">Sur ce téléphone</button>
+    </div>
     ${footer()}`;
-  document.getElementById("go").onclick = () => startQuiz();
+  document.getElementById("go").onclick = () => { state.duo = null; state.local = null; state.invite = null; startQuiz(); };
+  document.getElementById("duo").onclick = () => screenDuoStart();
+  document.getElementById("local").onclick = () => screenLocalStart();
   if (me) document.getElementById("mine").onclick = () => screenResult();
+}
+
+/* Un test à deux repart de zéro : on oublie l'ancien résultat et l'ancien partenaire */
+const clearPartner = () => { localStorage.removeItem("lla_partner"); localStorage.removeItem("lla_me"); };
+
+/* ----- Mode à distance, en même temps ----- */
+function screenDuoStart(){
+  const me = store.me;
+  $app.innerHTML = `
+    <h1>Le test à deux, à distance</h1>
+    <ol class="muted" style="line-height:1.6;padding-left:1.2em">
+      <li>Envoie le lien du test à ton ou ta partenaire.</li>
+      <li>Vous répondez chacun sur votre téléphone, en même temps.</li>
+      <li>À la fin, chacun envoie son résultat à l'autre : en ouvrant le lien reçu, vous voyez tous les deux votre comparaison.</li>
+    </ol>
+    <div class="card">
+      <label for="name">Ton prénom</label>
+      <input id="name" type="text" maxlength="30" autocomplete="given-name" placeholder="ex. Camille" value="${esc(me ? me.n : "")}">
+      <button class="btn" id="send">Envoyer le lien et commencer</button>
+      <button class="btn ghost" id="cancel">Retour</button>
+    </div>`;
+  document.getElementById("cancel").onclick = () => screenHome();
+  document.getElementById("send").onclick = async () => {
+    const name = document.getElementById("name").value.trim();
+    if (!name) { toast("Écris d'abord ton prénom."); return; }
+    await share(baseUrl() + "#d=" + encode({ n: name }),
+      `${name} te propose de faire le test des langages de l'amour en même temps. Ouvre ce lien :`);
+    clearPartner();
+    state.duo = { n: null }; state.invite = null; state.local = null;
+    startQuiz(name);
+  };
+}
+function screenDuoInvite(inv){
+  const me = store.me;
+  $app.innerHTML = `
+    <h1>${esc(inv.n)} fait le test en même temps que toi</h1>
+    <p class="muted">${INTRO} À la fin, envoyez-vous vos résultats pour voir votre comparaison.</p>
+    <div class="card">
+      <label for="name">Ton prénom</label>
+      <input id="name" type="text" maxlength="30" autocomplete="given-name" placeholder="ex. Alex" value="${esc(me ? me.n : "")}">
+      <button class="btn" id="go">Commencer le test</button>
+    </div>
+    ${footer()}`;
+  document.getElementById("go").onclick = () => {
+    clearPartner();
+    state.duo = { n: inv.n }; state.invite = null; state.local = null;
+    startQuiz();
+  };
+}
+function screenDuoEnd(){
+  const me = store.me, other = state.duo && state.duo.n;
+  $app.innerHTML = `
+    <h1>C'est fini, ${esc(me.n)} !</h1>
+    <p>Envoie ton résultat à ${other ? esc(other) : "ton ou ta partenaire"}. Dès que tu ouvres le lien qu'il ou elle t'envoie à son tour, vous voyez votre comparaison.</p>
+    <div class="card">
+      <button class="btn" id="share">Envoyer mon résultat${other ? " à " + esc(other) : ""}</button>
+      <button class="btn alt" id="mine">Voir mon résultat en attendant</button>
+    </div>
+    ${footer()}`;
+  document.getElementById("share").onclick = () =>
+    share(baseUrl() + "#r=" + encode(pack(me)), `${me.n} a fini le test. Ouvre ce lien pour voir notre comparaison :`);
+  document.getElementById("mine").onclick = () => screenResult();
+  window.scrollTo(0, 0);
+}
+
+/* ----- Mode sur le même téléphone ----- */
+function screenLocalStart(){
+  $app.innerHTML = `
+    <h1>Le test à deux, sur ce téléphone</h1>
+    <p class="muted">Chacun répond à son tour, sans regarder les réponses de l'autre. La comparaison s'affiche à la fin.</p>
+    <div class="card">
+      <label for="n1">Prénom de la première personne</label>
+      <input id="n1" type="text" maxlength="30" placeholder="ex. Camille">
+      <label for="n2">Prénom de la deuxième personne</label>
+      <input id="n2" type="text" maxlength="30" placeholder="ex. Alex">
+      <button class="btn" id="go">Commencer</button>
+      <button class="btn ghost" id="cancel">Retour</button>
+    </div>`;
+  document.getElementById("cancel").onclick = () => screenHome();
+  document.getElementById("go").onclick = () => {
+    const n1 = document.getElementById("n1").value.trim(), n2 = document.getElementById("n2").value.trim();
+    if (!n1 || !n2) { toast("Écrivez vos deux prénoms."); return; }
+    state.local = { names: [n1, n2], first: null }; state.duo = null; state.invite = null;
+    startQuiz(n1);
+  };
+}
+function screenHandoff(){
+  const [n1, n2] = state.local.names;
+  $app.innerHTML = `
+    <h1>Merci ${esc(n1)} !</h1>
+    <p>Passe maintenant le téléphone à <strong>${esc(n2)}</strong>. Tes réponses restent cachées jusqu'à la fin.</p>
+    <div class="card"><button class="btn" id="go">Je suis ${esc(n2)}, je commence</button></div>`;
+  document.getElementById("go").onclick = () => startQuiz(n2);
+  window.scrollTo(0, 0);
 }
 
 function screenInvite(inv){
@@ -503,12 +605,12 @@ function screenInvite(inv){
       ${me ? `<button class="btn alt" id="mine">J'ai déjà fait le test : comparer</button>` : ""}
     </div>
     ${footer()}`;
-  document.getElementById("go").onclick = () => startQuiz();
+  document.getElementById("go").onclick = () => { state.duo = null; state.local = null; startQuiz(); };
   if (me) document.getElementById("mine").onclick = () => { store.partner = inv; screenCompare(); };
 }
 
-function startQuiz(){
-  const name = document.getElementById("name").value.trim();
+function startQuiz(forced){
+  const name = forced || document.getElementById("name").value.trim();
   if (!name) { toast("Écris d'abord ton prénom."); document.getElementById("name").focus(); return; }
   state.name = name; state.love = []; state.x = []; state.q = 0;
   screenQuestion();
@@ -523,6 +625,7 @@ function screenQuestion(){
       ${i > 0 ? `<button class="btn ghost" id="back" style="width:auto;padding:0;margin:0">← Retour</button>` : ""}
     </div>
     <div class="progress"><div style="width:${i / TOTAL * 100}%"></div></div>
+    ${state.local ? `<div style="font-size:.9rem;font-weight:600">C'est au tour de ${esc(state.name)}</div>` : ""}
     <div class="muted" style="font-size:.8rem;text-align:right">${i + 1} / ${TOTAL}</div>`;
   if (i < NLOVE) {
     const [a, b] = LOVE_Q[i];
@@ -556,7 +659,14 @@ function screenQuestion(){
 
 function finishQuiz(){
   const s = KEYS.map(k => state.love.filter(v => v === k).length);
-  store.me = { n: state.name, s, x: state.x.slice() };
+  const res = { n: state.name, s, x: state.x.slice() };
+  if (state.local) {
+    if (!state.local.first) { state.local.first = res; return screenHandoff(); }
+    store.me = state.local.first; store.partner = res; state.local = null;
+    return screenCompare();
+  }
+  store.me = res;
+  if (state.duo) return store.partner ? screenCompare() : screenDuoEnd();
   if (state.invite) { store.partner = state.invite; screenCompare(); }
   else screenResult();
 }
@@ -757,6 +867,18 @@ function boot(){
     store.me = obj.t; store.partner = obj.f;
     history.replaceState(null, "", baseUrl());
     return screenCompare();
+  }
+  if (type === "d" && obj && typeof obj.n === "string" && obj.n.length <= 30) {
+    history.replaceState(null, "", baseUrl());
+    return screenDuoInvite(obj);
+  }
+  if (type === "r" && validResult(obj)) {
+    // Résultat envoyé par l'autre à la fin d'un test fait en même temps
+    store.partner = obj;
+    history.replaceState(null, "", baseUrl());
+    if (store.me) return screenCompare();
+    state.invite = obj;
+    return screenInvite(obj);
   }
   if (h) toast("Ce lien est incomplet ou vient d'une ancienne version du test.");
   screenHome();
