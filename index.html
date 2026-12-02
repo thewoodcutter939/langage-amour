@@ -207,7 +207,22 @@ const PROFIL = [
     o: ["En parler tout de suite", "En parler assez vite", "Ça dépend", "Laisser retomber d'abord", "Éviter le sujet"] },
   { t: "Tendresse en public", l: "Gêné·e", r: "À l'aise",
     q: "Les gestes tendres en public, tu es…",
-    o: ["Pas du tout à l'aise", "Plutôt gêné·e", "Ça dépend", "Plutôt à l'aise", "Totalement à l'aise"] }
+    o: ["Pas du tout à l'aise", "Plutôt gêné·e", "Ça dépend", "Plutôt à l'aise", "Totalement à l'aise"] },
+  { t: "Envie d'imprévu", l: "Habitudes", r: "Imprévu",
+    q: "Une sortie ou un voyage improvisé à la dernière minute, ça te…",
+    o: ["Stresse beaucoup", "Met un peu mal à l'aise", "Ça dépend", "Plaît bien", "Enchante, j'adore ça"] },
+  { t: "Objet ou expérience", l: "Objet", r: "Expérience",
+    q: "Pour ton anniversaire, tu préfères recevoir…",
+    o: ["Un bel objet de qualité", "Plutôt un objet", "L'un ou l'autre", "Plutôt une expérience à vivre", "Un moment à partager, un souvenir"] },
+  { t: "Activités de son côté", l: "Tout ensemble", r: "Chacun les siennes",
+    q: "Avoir des activités ou des amis chacun de son côté, pour toi c'est…",
+    o: ["Je préfère tout faire ensemble", "Plutôt faire les choses ensemble", "Un équilibre entre les deux", "Important", "Indispensable"] },
+  { t: "Dire ce qui ne va pas", l: "Garde pour soi", r: "Le dit vite",
+    q: "Quand quelque chose te dérange dans le couple, tu…",
+    o: ["Le gardes pour toi", "Attends longtemps avant d'en parler", "En parles si ça dure", "En parles assez vite", "Le dis tout de suite"] },
+  { t: "Exprimer ses sentiments", l: "Pudique", r: "Expressif·ve",
+    q: "Dire « je t'aime » ou exprimer tes sentiments, c'est…",
+    o: ["Très difficile", "Plutôt difficile", "Ça dépend", "Plutôt facile", "Naturel, je le dis souvent"] }
 ];
 const INTIM = [
   { t: "Place de la sexualité", l: "Secondaire", r: "Essentielle",
@@ -245,7 +260,13 @@ const INTIM = [
     o: ["Pas du tout", "Pas forcément", "Un peu", "Oui, souvent", "Oui, toujours"] },
   { t: "Ambiance", l: "Peu importe", r: "Essentielle",
     q: "L'ambiance (lumière, musique, cadre) compte…",
-    o: ["Pas du tout", "Peu", "Moyennement", "Beaucoup", "Énormément"] }
+    o: ["Pas du tout", "Peu", "Moyennement", "Beaucoup", "Énormément"] },
+  { t: "Intensité", l: "Calme", r: "Intense",
+    q: "Tu préfères les moments…",
+    o: ["Calmes et tendres", "Plutôt calmes", "Un mélange des deux", "Plutôt intenses", "Très intenses"] },
+  { t: "Dire ce qui plaît moins", l: "Difficile", r: "Facile",
+    q: "Dire à l'autre ce qui te plaît moins, c'est…",
+    o: ["Impossible pour moi", "Plutôt difficile", "Ça dépend", "Plutôt facile", "Très facile"] }
 ];
 const SCALES = [...PROFIL.map(s => ({...s, sec: "profil"})), ...INTIM.map(s => ({...s, sec: "intim"}))];
 
@@ -261,6 +282,11 @@ const TRAITS = [
   ["Prudent·e avec l'argent", "Rapport équilibré à l'argent", "Aime se faire plaisir, dépense facilement"],
   ["Préfère régler les désaccords tout de suite, en parlant", "Gère les désaccords au cas par cas", "A besoin de laisser retomber avant de parler d'un désaccord"],
   ["Garde la tendresse pour l'intimité, loin des regards", "Tendresse en public : selon le contexte", "Aucune gêne avec les gestes tendres en public"],
+  ["L'imprévu stresse", "L'imprévu, selon les jours", "Adore l'imprévu"],
+  ["Préfère recevoir un bel objet", "Objet ou expérience, peu importe", "Préfère recevoir une expérience ou un souvenir"],
+  ["Préfère tout faire ensemble", "Cherche l'équilibre entre ensemble et chacun de son côté", "Tient à avoir ses activités et ses amis de son côté"],
+  ["Garde pour soi ce qui dérange", "Parle de ce qui dérange si ça dure", "Dit vite ce qui dérange"],
+  ["Exprime difficilement ses sentiments", "Exprime ses sentiments selon les moments", "Exprime facilement ses sentiments"],
   // Intimité
   ["La sexualité occupe une place secondaire dans le couple", "La sexualité compte, sans être au centre", "La sexualité est une part importante du couple"],
   ["Fréquence idéale : rarement", "Fréquence idéale : une ou deux fois par mois", "Fréquence idéale : environ une fois par semaine",
@@ -274,7 +300,9 @@ const TRAITS = [
   ["Les préliminaires comptent peu", null, "Les câlins et préliminaires comptent beaucoup"],
   ["La tendresse après n'est pas indispensable", null, "La tendresse après est importante"],
   ["Pas forcément besoin d'un lien émotionnel pour avoir envie", null, "A besoin de se sentir proche émotionnellement pour avoir envie"],
-  ["L'ambiance compte peu", null, "L'ambiance (lumière, musique, cadre) compte beaucoup"]
+  ["L'ambiance compte peu", null, "L'ambiance (lumière, musique, cadre) compte beaucoup"],
+  ["Préfère les moments calmes", null, "Préfère les moments intenses"],
+  ["Dire ce qui plaît moins est difficile", null, "Dit facilement ce qui plaît moins"]
 ];
 function trait(i, v){
   const t = TRAITS[i];
@@ -285,7 +313,7 @@ function traits(sec, x){
 }
 /* Un nom de profil à partir de la timidité et du besoin de nouveauté */
 function archetype(x){
-  const S = Math.sign(x[1] - 2), N = Math.sign(x[2] - 2);
+  const S = Math.sign(x[1] - 2), N = Math.sign((x[2] + x[8]) / 2 - 2);
   if (S === 0 && N === 0) return ["Esprit équilibré", "Ni casanier·ère ni tourbillon : s'adapte aux envies du moment."];
   if (N > 0) return S > 0 ? ["Esprit aventure", "Sociable et toujours partant·e pour du neuf."]
                 : S < 0 ? ["Aventure en douceur", "Discret·ète, mais a besoin de nouveauté pour ne pas s'ennuyer."]
@@ -325,26 +353,26 @@ const DIMS = {
   profil: [
     { nom: "Sociable", f: (p) => (p(1) + p(3)) / 2,
       hi: "Va facilement vers les autres et aime sortir", lo: "Préfère les petits comités et le calme de la maison" },
-    { nom: "Aventure", f: (p) => p(2),
+    { nom: "Aventure", f: (p) => (p(2) + p(8)) / 2,
       hi: "A besoin de nouveauté régulièrement pour ne pas se lasser", lo: "La stabilité et les habitudes rassurent" },
-    { nom: "Sentimental", f: (p) => p(0),
+    { nom: "Sentimental", f: (p) => (p(0) + p(9)) / 2,
       hi: "Les souvenirs et les moments vécus comptent plus que les objets", lo: "Apprécie le concret et les belles choses" },
-    { nom: "Indépendant", f: (p) => p(4),
+    { nom: "Indépendant", f: (p) => (p(4) + p(10)) / 2,
       hi: "A besoin de moments rien qu'à soi pour se ressourcer", lo: "Aime partager presque tout son temps à deux" },
-    { nom: "Dialogue", f: (p) => 4 - p(6),
+    { nom: "Dialogue", f: (p) => (4 - p(6) + p(11)) / 2,
       hi: "Règle les désaccords tout de suite, en parlant", lo: "A besoin de laisser retomber avant de parler d'un désaccord" },
-    { nom: "Démonstratif", f: (p) => p(7),
-      hi: "Montre sa tendresse sans se cacher, même en public", lo: "Pudique : la tendresse se garde pour l'intimité" }
+    { nom: "Démonstratif", f: (p) => (p(7) + p(12)) / 2,
+      hi: "Exprime facilement ses sentiments et sa tendresse, même en public", lo: "Pudique : exprime peu ses sentiments, la tendresse se garde pour l'intimité" }
   ],
   intim: [
     { nom: "Désir", f: (q) => (q(0) + q(1)) / 2,
       hi: "La sexualité tient une place importante, avec une envie fréquente", lo: "La sexualité est secondaire, un rythme calme convient" },
-    { nom: "Passion", f: (q) => q(3),
+    { nom: "Passion", f: (q) => (q(3) + q(12)) / 2,
       hi: "Plutôt passion", lo: "Préfère la douceur" },
     { nom: "Exploration", f: (q) => (q(4) + q(7)) / 2,
       hi: "Aime la spontanéité et essayer de nouvelles choses", lo: "Préfère les habitudes et ce qui est prévu" },
-    { nom: "Parler", f: (q) => q(5),
-      hi: "Parle facilement de ses envies", lo: "Parler de ses envies n'est pas facile" },
+    { nom: "Parler", f: (q) => (q(5) + q(13)) / 2,
+      hi: "Parle facilement de ses envies et de ce qui plaît moins", lo: "Parler de ses envies ou de ce qui plaît moins n'est pas facile" },
     { nom: "Tendresse", f: (q) => (q(8) + q(9)) / 2,
       hi: "Les câlins, les préliminaires et la tendresse après comptent beaucoup", lo: "Les préliminaires et la tendresse après comptent peu" },
     { nom: "Romantisme", f: (q) => (q(10) + q(11)) / 2,
@@ -444,7 +472,7 @@ async function share(url, text){
 let state = { name: "", love: [], x: [], q: 0, invite: null };
 
 /* ---------- Écrans ---------- */
-const INTRO = `${TOTAL} questions (environ 6 minutes) en trois parties : ce qui te touche, ta personnalité, et ta vie intime.`;
+const INTRO = `${TOTAL} questions (environ 7 minutes) en trois parties : ce qui te touche, ta personnalité, et ta vie intime.`;
 
 function screenHome(){
   const me = store.me;
